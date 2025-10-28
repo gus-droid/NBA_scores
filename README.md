@@ -6,7 +6,7 @@ Predicts a player's overall performance score (`player_score`) based on **age, p
 
 ## Data
 
-- Source: `2023_nba_player_stats.csv`  
+- Source: `[2023_nba_player_stats.csv`](https://www.kaggle.com/datasets/amirhosseinmirzaie/nba-players-stats2023-season)  
 - Includes columns such as points, rebounds, assists, steals, blocks, shooting percentages, double-doubles, triple-doubles, turnovers, personal fouls, wins/losses, and more.  
 - Preprocessing:
   - Normalized numeric stats (0–1)  
