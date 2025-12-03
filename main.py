@@ -2,27 +2,83 @@ import torch
 import pandas as pd
 from model import NeuralNetwork
 
-# Load and set model to evaluation mode
-model = NeuralNetwork()
-model.load_state_dict(torch.load("nba_model.pt"))
+# Load processed columns
+columns = pd.read_csv("processed_X_columns.csv").columns.tolist()
+
+# Load the model
+model = NeuralNetwork(len(columns))
+model.load_state_dict(torch.load("nba_model.pt", map_location="cpu"))
 model.eval()
 
-# Example: create a single player input
-player_data = {
-    'Age': 30,
-    'POS_C': 1, 'POS_F': 0, 'POS_G': 0, 'POS_PF': 0, 'POS_PG': 0, 'POS_SF': 0, 'POS_SG': 0,
-    'Team_ATL': 0, 'Team_BKN': 0, 'Team_BOS': 0, 'Team_CHA': 0, 'Team_CHI': 0, 'Team_CLE': 0,
-    'Team_DAL': 0, 'Team_DEN': 1, 'Team_DET': 0, 'Team_GSW': 0, 'Team_HOU': 0, 'Team_IND': 0,
-    'Team_LAC': 0, 'Team_LAL': 0, 'Team_MEM': 0, 'Team_MIA': 0, 'Team_MIL': 0, 'Team_MIN': 0,
-    'Team_NOP': 0, 'Team_NYK': 0, 'Team_OKC': 0, 'Team_ORL': 0, 'Team_PHI': 0, 'Team_PHX': 0,
-    'Team_POR': 0, 'Team_SAC': 0, 'Team_SAS': 0, 'Team_TOR': 0, 'Team_UTA': 0, 'Team_WAS': 0
-}
+# Load full original dataset
+data = pd.read_csv("data/2023_nba_player_stats.csv")
 
-# Convert to tensor
-X_player = torch.tensor([list(player_data.values())], dtype=torch.float32)
+# Compute PPG to display for user
+data["PPG"] = data["PTS"] / data["GP"]
 
-# Predict player_score
+# NORMALIZE THE NUMERIC FEATURES (must match data.py exactly!)
+numeric_features = [
+    "Age", 
+    "Min",
+    "FGM",
+    "FGA",
+    "FG%",
+    "3PM",
+    "3PA",
+    "3P%",
+    "FTM",
+    "FTA",
+    "FT%",
+    "REB",
+    "AST",
+    "STL",
+    "BLK",
+    "TOV",
+    "PF"
+]
+data_numeric = data[numeric_features].fillna(0)
+data_numeric_normalized = (data_numeric - data_numeric.min()) / (data_numeric.max() - data_numeric.min())
+
+# Ask for a player
+player_name = input("Enter player name: ")
+
+# Locate player
+player_row = data[data["PName"].str.lower() == player_name.lower()]
+
+if player_row.empty:
+    print("Player not found in dataset.")
+    exit()
+
+player_idx = player_row.index[0]
+player_row = player_row.iloc[0]
+
+# Build dictionary with all-zero features
+player_data = {col: 0 for col in columns}
+
+# Fill NORMALIZED numeric features
+for feature in numeric_features:
+    if feature in columns:
+        player_data[feature] = data_numeric_normalized.loc[player_idx, feature]
+
+# Fill one-hot POS
+pos_col = f"POS_{player_row['POS']}"
+if pos_col in columns:
+    player_data[pos_col] = 1
+
+# Fill one-hot TEAM
+team_col = f"Team_{player_row['Team']}"
+if team_col in columns:
+    player_data[team_col] = 1
+
+# Create input vector
+X_player = torch.tensor([[player_data[c] for c in columns]], dtype=torch.float32)
+
+# Predict
 with torch.no_grad():
-    score = model(X_player)
+    prob = model(X_player).item()
 
-print(f"Predicted player score: {score.item():.4f}")
+print("\n==========================")
+print(f"Player: {player_name}")
+print(f"Actual PPG: {player_row['PPG']:.1f}")
+print(f"Predicted probability of >20 PPG = {prob:.3f}")
+print("==========================")

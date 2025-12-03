@@ -2,15 +2,15 @@ import torch
 from torch import nn
 
 class NeuralNetwork(nn.Module):
-    def __init__(self):
+    def __init__(self, input_dim):
         super().__init__()
         self.net = nn.Sequential(
-            nn.Linear(38, 32),
+            nn.Linear(input_dim, 32),
             nn.ReLU(),
             nn.Linear(32, 16),
             nn.ReLU(),
-            # Predict player_score
-            nn.Linear(16, 1)
+            nn.Linear(16, 1),
+            nn.Sigmoid()
         )
 
     def forward(self, x):

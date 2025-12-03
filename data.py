@@ -1,53 +1,50 @@
 import pandas as pd
 import torch
 
-# Load Data
+# Load Data + Create points per game
 data = pd.read_csv("data/2023_nba_player_stats.csv")
+data["PPG"] = data["PTS"] / data["GP"]
 
-# Create Win% column
-data["Win%"] = data["W"] / (data["W"] + data["L"])
+# Create binary target: 1 if player scored more than 20 PPG
+data["PTS_above_20"] = (data["PPG"] > 20).astype(int)
 
-# Weights for player_score variable
-weights = {
-    'PTS': 0.3,
-    'REB': 0.15,
-    'AST': 0.15,
-    'STL': 0.1,
-    'BLK': 0.1,
-    'FG%': 0.1,
-    '3P%': 0.05,
-    'FT%': 0.05,
-    'DD2': 0.1,
-    'TD3': 0.15,
-    'Win%': 0.1,
-    'TOV': -0.2,
-    'PF': -0.05
-}
+features = [
+    "Age", 
+    "Min",
+    "FGM",
+    "FGA",
+    "FG%",
+    "3PM",
+    "3PA",
+    "3P%",
+    "FTM",
+    "FTA",
+    "FT%",
+    "REB",
+    "AST",
+    "STL",
+    "BLK",
+    "TOV",
+    "PF"
+]
 
-# Normalize stats (0-1)
-for col in weights.keys():
-    if col in data.columns:
-        data[col + "_norm"] = (data[col] - data[col].min()) / (data[col].max() - data[col].min())
-    else:
-        print(f"Warning: {col} not found in dataset.")
+# normalize features
+X_numeric = data[features].fillna(0)
+X_numeric = (X_numeric - X_numeric.min()) / (X_numeric.max() - X_numeric.min())
 
-# Compute player_score
-data["player_score"] = 0
-for col, weight in weights.items():
-    if col + "_norm" in data.columns:
-        data["player_score"] += data[col + "_norm"] * weight
-
-# One-hot encode POS and Team
+# convert categorical values to numerical ones
 pos_dummies = pd.get_dummies(data["POS"], prefix="POS")
 team_dummies = pd.get_dummies(data["Team"], prefix="Team")
 
-# Combine numeric features (Age) with one-hot encoded features
-X_features = pd.concat([data["Age"], pos_dummies, team_dummies], axis=1)
-y_target = data["player_score"]
+# Final Features + y
+X_features = pd.concat([X_numeric, pos_dummies, team_dummies], axis=1)
+X_features = X_features.astype('float32')
+y_target = data["PTS_above_20"].astype("float32")
+X_features.to_csv("processed_X_columns.csv", index=False)
 
 # Convert to tensors
-X_tensor = torch.tensor(X_features.fillna(0).astype(float).to_numpy(), dtype=torch.float32)
-y_tensor = torch.tensor(y_target.fillna(0).astype(float).to_numpy(), dtype=torch.float32).unsqueeze(1)
+X_tensor = torch.tensor(X_features.values, dtype=torch.float32)
+y_tensor = torch.tensor(y_target.values, dtype=torch.float32).unsqueeze(1)
 
 print("X shape:", X_tensor.shape)
 print("y shape:", y_tensor.shape)
